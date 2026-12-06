@@ -40,7 +40,7 @@ function ClassifierBadge({ t }: { t: Ticket }) {
   if (t.classifierSource === "llm" && t.llm) {
     return (
       <span className="text-[11px] text-muted tabular-nums">
-        {t.llm.model} · {t.llm.latencyMs} ms · ${t.llm.costUsd.toFixed(5)}
+        {t.llm.model} · {t.llm.cached ? "cached" : `${t.llm.latencyMs} ms`} · ${t.llm.costUsd.toFixed(5)}
       </span>
     );
   }
@@ -107,7 +107,7 @@ function FeedbackBox({ t }: { t: Ticket }) {
         </div>
         <div className="mt-1 pl-6 text-[11.5px] text-muted tabular-nums">
           Policy now rates “{ACTIONS[t.actionId].label}” here at {armStats(arm).mean.toFixed(2)} (
-          {armObservations(bandit, t.contextKey, t.actionId)} reviewed outcomes)
+          {armObservations(bandit, t.contextKey, t.actionId)} reviewed outcomes). Saved in this browser.
         </div>
       </div>
     );
@@ -164,7 +164,12 @@ function FeedbackBox({ t }: { t: Ticket }) {
   }
 
   return (
-    <div className="mt-3 grid grid-cols-3 gap-2">
+    <div className="mt-3">
+      <p className="mb-2 text-[11.5px] leading-relaxed text-muted">
+        Correct means the response fits this incident. Speed does not count. Your judgment is saved in this browser and updates the
+        policy after a refresh.
+      </p>
+      <div className="grid grid-cols-3 gap-2">
       <button
         type="button"
         onClick={() => recordFeedback(t.id, { kind: "correct" })}
@@ -186,6 +191,7 @@ function FeedbackBox({ t }: { t: Ticket }) {
       >
         <Tag className="size-3.5" /> Wrong category
       </button>
+      </div>
     </div>
   );
 }
@@ -270,6 +276,12 @@ export function TicketDrawer() {
               <p className="mt-2 flex items-center gap-1.5 text-[11.5px] text-sev-amber">
                 <CircleAlert className="size-3.5" /> Below the {REVIEW_THRESHOLD}% review threshold — routed to an analyst instead of
                 auto-acting.
+              </p>
+            )}
+            {t.guardrail === "llm_unavailable" && (
+              <p className="mt-2 flex items-center gap-1.5 text-[11.5px] text-sev-amber">
+                <CircleAlert className="size-3.5" /> The model did not return a usable classification ({t.fallbackReason}). The offline
+                guess is shown, and the ticket was routed to an analyst.
               </p>
             )}
           </Section>

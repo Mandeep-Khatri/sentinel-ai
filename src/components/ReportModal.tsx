@@ -103,7 +103,7 @@ function ReportModalBody({ onClose, submitReport }: { onClose: () => void; submi
 
   const classifierNote = (r: TriageResult) => {
     const c = r.classification;
-    if (c.source === "llm" && c.llm) return `${c.llm.model} · ${c.llm.latencyMs} ms`;
+    if (c.source === "llm" && c.llm) return c.llm.cached ? `${c.llm.model} · cached` : `${c.llm.model} · ${c.llm.latencyMs} ms`;
     return `offline rules${c.fallbackReason ? ` (LLM ${c.fallbackReason})` : ""}`;
   };
 

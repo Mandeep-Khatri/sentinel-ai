@@ -24,6 +24,8 @@ import {
 } from "./engine";
 import type { BanditState } from "./bandit";
 import { REPORT_PROBS } from "./mockData";
+import { isAllowedAction } from "./bandit";
+import { appendLearning, applyLearning, clearLearning, loadLearning, type LearningUpdate } from "./learningStore";
 
 export const CURRENT_USER = { name: "Sarah Kim", firstName: "Sarah", role: "Security Analyst", initials: "SK" };
 
@@ -74,6 +76,10 @@ interface SimulationContextValue {
   closeTicket: () => void;
   decideApproval: (ticketId: string, approve: boolean) => void;
   recordFeedback: (ticketId: string, feedback: FeedbackInput) => void;
+  /** Analyst judgments stored in this browser. */
+  savedFeedback: number;
+  /** Clears saved judgments and rebuilds the session from the warm start. */
+  resetLearning: () => void;
 }
 
 const SimulationContext = createContext<SimulationContextValue | null>(null);
@@ -95,6 +101,7 @@ export function SimulationProvider({ children, fallback }: { children: ReactNode
   const [paused, setPaused] = useState(false);
   const [reportOpen, setReportOpen] = useState(false);
   const [openTicketId, setOpenTicketId] = useState<string | null>(null);
+  const [savedFeedback, setSavedFeedback] = useState(0);
   const highlightTimers = useRef<number[]>([]);
   const pausedRef = useRef(paused);
   const openTicketRef = useRef(openTicketId);
@@ -108,7 +115,10 @@ export function SimulationProvider({ children, fallback }: { children: ReactNode
 
   useEffect(() => {
     const start = Date.now();
-    commit(createInitialState(start));
+    const saved = loadLearning();
+    const fresh = createInitialState(start);
+    commit(saved.length ? { ...fresh, bandit: applyLearning(fresh.bandit, saved) } : fresh);
+    setSavedFeedback(saved.length);
     setNow(start);
     const id = window.setInterval(() => {
       const t = Date.now();
@@ -187,10 +197,48 @@ export function SimulationProvider({ children, fallback }: { children: ReactNode
     (ticketId: string, feedback: FeedbackInput) => {
       const current = stateRef.current;
       if (!current) return;
-      commit(applyFeedback(current, ticketId, { ...feedback, by: CURRENT_USER.name, at: Date.now() }));
+      const ticket = current.tickets.find((t) => t.id === ticketId);
+      const at = Date.now();
+      const next = applyFeedback(current, ticketId, { ...feedback, by: CURRENT_USER.name, at });
+      if (next === current || !ticket) {
+        commit(next);
+        return;
+      }
+      const updates: LearningUpdate[] = [
+        {
+          ctx: ticket.contextKey,
+          action: ticket.actionId,
+          reward: feedback.kind === "correct" ? 1 : 0,
+          at,
+          by: CURRENT_USER.name,
+          ticketId,
+          kind: feedback.kind,
+        },
+      ];
+      if (feedback.kind === "wrong_action" && feedback.correctAction && isAllowedAction(ticket.category, feedback.correctAction)) {
+        updates.push({
+          ctx: ticket.contextKey,
+          action: feedback.correctAction,
+          reward: 1,
+          at,
+          by: CURRENT_USER.name,
+          ticketId,
+          kind: feedback.kind,
+        });
+      }
+      setSavedFeedback(appendLearning(updates).length);
+      commit(next);
     },
     [commit],
   );
+
+  const resetLearning = useCallback(() => {
+    clearLearning();
+    setSavedFeedback(0);
+    const start = Date.now();
+    commit(createInitialState(start));
+    setNow(start);
+  }, [commit]);
 
   const stats = useMemo<DerivedStats | null>(() => {
     if (!state) return null;
@@ -233,8 +281,10 @@ export function SimulationProvider({ children, fallback }: { children: ReactNode
       closeTicket: () => setOpenTicketId(null),
       decideApproval,
       recordFeedback,
+      savedFeedback,
+      resetLearning,
     };
-  }, [state, stats, now, highlighted, paused, reportOpen, submitReport, openTicketId, decideApproval, recordFeedback]);
+  }, [state, stats, now, highlighted, paused, reportOpen, submitReport, openTicketId, decideApproval, recordFeedback, savedFeedback, resetLearning]);
 
   if (!value) return <>{fallback}</>;
   return <SimulationContext.Provider value={value}>{children}</SimulationContext.Provider>;

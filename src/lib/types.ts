@@ -28,10 +28,13 @@ export type ClassifierSource = "simulated" | "rules" | "llm";
 
 export interface LlmMeta {
   model: string;
+  provider?: "gemini" | "openai";
   latencyMs: number;
   inputTokens: number;
   outputTokens: number;
   costUsd: number;
+  /** Served from the duplicate-report cache; no new provider call was made. */
+  cached?: boolean;
 }
 
 export interface Classification {
@@ -47,7 +50,7 @@ export interface Classification {
 }
 
 /** Policy guardrail that overrode the bandit's choice. */
-export type Guardrail = "low_confidence" | "input_flagged";
+export type Guardrail = "low_confidence" | "input_flagged" | "llm_unavailable";
 
 export interface ArmScore {
   actionId: ActionId;

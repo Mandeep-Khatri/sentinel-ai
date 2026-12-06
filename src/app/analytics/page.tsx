@@ -156,6 +156,7 @@ export default function AnalyticsPage() {
             <div className="grid grid-cols-2 gap-2">
               <Metric label="Routed for low confidence" value={String(m.lowConfidenceRouted)} hint={`below ${REVIEW_THRESHOLD}%`} />
               <Metric label="Untrusted input flagged" value={String(m.inputFlagged)} hint="automation blocked" />
+              <Metric label="LLM unavailable" value={String(m.llmUnavailableRouted)} hint="routed to an analyst" />
               <Metric
                 label="Execution success"
                 value={pct(m.execution.success + m.execution.retried, executed)}
@@ -173,7 +174,7 @@ export default function AnalyticsPage() {
               <Metric
                 label="Est. cost"
                 value={`$${m.llm.totalCostUsd.toFixed(4)}`}
-                hint={m.llm.successes ? `$${(m.llm.totalCostUsd / m.llm.successes).toFixed(5)} per report` : "set OPENAI_API_KEY to enable"}
+                hint={m.llm.successes ? `$${(m.llm.totalCostUsd / m.llm.successes).toFixed(5)} per report` : "set GEMINI_API_KEY or OPENAI_API_KEY"}
               />
             </div>
           </Panel>

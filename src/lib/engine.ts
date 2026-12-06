@@ -25,6 +25,7 @@ import {
 import { REVIEWERS, formatTicketId, randomEvent, trueProb } from "./mockData";
 import { simulateClassification } from "./classifier";
 import { clamp, mulberry32, pick, randFloat, round1, type Rng } from "./random";
+import { mockExecutor } from "./executor";
 
 /** Below this classifier confidence, the ticket goes to an analyst instead of being auto-actioned. */
 export const REVIEW_THRESHOLD = 80;
@@ -56,6 +57,7 @@ export interface Metrics {
   errorsCaught: number;
   errorsMissed: number;
   inputFlagged: number;
+  llmUnavailableRouted: number;
   feedback: Record<FeedbackKind, number>;
   approvals: { approved: number; rejected: number };
   execution: { success: number; retried: number; failed: number };
@@ -105,19 +107,13 @@ function emptyMetrics(): Metrics {
     errorsCaught: 0,
     errorsMissed: 0,
     inputFlagged: 0,
+    llmUnavailableRouted: 0,
     feedback: { correct: 0, wrong_action: 0, wrong_category: 0 },
     approvals: { approved: 0, rejected: 0 },
     execution: { success: 0, retried: 0, failed: 0 },
     llm: { calls: 0, successes: 0, fallbacks: 0, totalLatencyMs: 0, totalCostUsd: 0 },
     banditUpdates: 0,
   };
-}
-
-/** Mock execution: no live system is touched. Remediations fail ~6% of the time and get one retry. */
-function execute(action: ActionId, rng: Rng): Execution | undefined {
-  if (ACTIONS[action].decision !== "REMEDIATED") return undefined;
-  if (rng() > 0.06) return { status: "success", attempts: 1 };
-  return rng() < 0.8 ? { status: "retried", attempts: 2 } : { status: "failed", attempts: 2 };
 }
 
 const isAutomatedDecision = (d: Ticket["decision"]) => d === "REMEDIATED" || d === "AUTO-RESOLVED";
@@ -186,6 +182,7 @@ export function processTicket(
 
   let guardrail: Guardrail | undefined;
   if (input.inputFlags?.length) guardrail = "input_flagged";
+  else if (c.fallbackReason && c.fallbackReason !== "not configured") guardrail = "llm_unavailable";
   else if (c.confidence < REVIEW_THRESHOLD) guardrail = "low_confidence";
   const actionId: ActionId = guardrail ? "escalate" : recommended;
 
@@ -199,7 +196,7 @@ export function processTicket(
       ? `High-impact action with ${c.confidence.toFixed(1)}% confidence (auto-execute requires ≥ ${AUTO_EXECUTE_CONFIDENCE}%).`
       : `High-impact action with limited history in this context (< ${MIN_OBSERVATIONS} reviewed outcomes).`;
 
-  const execution = needsApproval ? undefined : execute(actionId, rng);
+  const execution = needsApproval ? undefined : mockExecutor.execute(actionId, rng);
   const decision = needsApproval
     ? "PENDING APPROVAL"
     : execution?.status === "failed"
@@ -244,6 +241,7 @@ export function processTicket(
   let metrics = trackLlm(trackExecution(state.metrics, execution), c);
   if (guardrail === "low_confidence") metrics = { ...metrics, lowConfidenceRouted: metrics.lowConfidenceRouted + 1 };
   if (guardrail === "input_flagged") metrics = { ...metrics, inputFlagged: metrics.inputFlagged + 1 };
+  if (guardrail === "llm_unavailable") metrics = { ...metrics, llmUnavailableRouted: metrics.llmUnavailableRouted + 1 };
 
   if (input.trueCategory && !input.isReport) {
     const confusion = { ...metrics.confusion, [input.trueCategory]: { ...metrics.confusion[input.trueCategory] } };
@@ -317,7 +315,7 @@ export function resolveApproval(state: SimState, ticketId: string, approve: bool
   const approval = { ...t.approval, status: approve ? ("approved" as const) : ("rejected" as const), by, at: now };
   let updated: Ticket;
   if (approve) {
-    const execution = execute(t.actionId, rng);
+    const execution = mockExecutor.execute(t.actionId, rng);
     updated = {
       ...t,
       approval,

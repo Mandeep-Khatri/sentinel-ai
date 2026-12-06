@@ -51,12 +51,22 @@ export const DecisionPill = ({ value }: { value: Decision }) => (
   </Pill>
 );
 
-export function GuardrailTag({ kind }: { kind: "low_confidence" | "input_flagged" }) {
-  return kind === "input_flagged" ? (
-    <span className="inline-flex items-center gap-1 rounded bg-sev-red/10 px-1.5 py-px text-[10px] font-semibold text-sev-red">
-      ⚠ Input flagged
-    </span>
-  ) : (
+export function GuardrailTag({ kind }: { kind: "low_confidence" | "input_flagged" | "llm_unavailable" }) {
+  if (kind === "input_flagged") {
+    return (
+      <span className="inline-flex items-center gap-1 rounded bg-sev-red/10 px-1.5 py-px text-[10px] font-semibold text-sev-red">
+        ⚠ Input flagged
+      </span>
+    );
+  }
+  if (kind === "llm_unavailable") {
+    return (
+      <span className="inline-flex items-center gap-1 rounded bg-sev-amber/10 px-1.5 py-px text-[10px] font-semibold text-sev-amber">
+        LLM unavailable → analyst
+      </span>
+    );
+  }
+  return (
     <span className="inline-flex items-center gap-1 rounded bg-sev-amber/10 px-1.5 py-px text-[10px] font-semibold text-sev-amber">
       Low confidence → analyst
     </span>
