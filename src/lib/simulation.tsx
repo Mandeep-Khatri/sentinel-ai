@@ -26,8 +26,7 @@ import type { BanditState } from "./bandit";
 import { REPORT_PROBS } from "./mockData";
 import { isAllowedAction } from "./bandit";
 import { appendLearning, applyLearning, clearLearning, loadLearning, type LearningUpdate } from "./learningStore";
-
-export const CURRENT_USER = { name: "Sarah Kim", firstName: "Sarah", role: "Security Analyst", initials: "SK" };
+import { useAuth } from "./auth";
 
 const LIVE_MIN_MS = 8_000;
 const LIVE_MAX_MS = 12_000;
@@ -102,6 +101,9 @@ export function SimulationProvider({ children, fallback }: { children: ReactNode
   const [reportOpen, setReportOpen] = useState(false);
   const [openTicketId, setOpenTicketId] = useState<string | null>(null);
   const [savedFeedback, setSavedFeedback] = useState(0);
+  const { account } = useAuth();
+  const analystNameRef = useRef(account?.name ?? "Analyst");
+  analystNameRef.current = account?.name ?? "Analyst";
   const highlightTimers = useRef<number[]>([]);
   const pausedRef = useRef(paused);
   const openTicketRef = useRef(openTicketId);
@@ -188,7 +190,7 @@ export function SimulationProvider({ children, fallback }: { children: ReactNode
     (ticketId: string, approve: boolean) => {
       const current = stateRef.current;
       if (!current) return;
-      commit(resolveApproval(current, ticketId, approve, CURRENT_USER.name, Date.now(), Math.random));
+      commit(resolveApproval(current, ticketId, approve, analystNameRef.current, Date.now(), Math.random));
     },
     [commit],
   );
@@ -199,7 +201,7 @@ export function SimulationProvider({ children, fallback }: { children: ReactNode
       if (!current) return;
       const ticket = current.tickets.find((t) => t.id === ticketId);
       const at = Date.now();
-      const next = applyFeedback(current, ticketId, { ...feedback, by: CURRENT_USER.name, at });
+      const next = applyFeedback(current, ticketId, { ...feedback, by: analystNameRef.current, at });
       if (next === current || !ticket) {
         commit(next);
         return;
@@ -210,7 +212,7 @@ export function SimulationProvider({ children, fallback }: { children: ReactNode
           action: ticket.actionId,
           reward: feedback.kind === "correct" ? 1 : 0,
           at,
-          by: CURRENT_USER.name,
+          by: analystNameRef.current,
           ticketId,
           kind: feedback.kind,
         },
@@ -221,7 +223,7 @@ export function SimulationProvider({ children, fallback }: { children: ReactNode
           action: feedback.correctAction,
           reward: 1,
           at,
-          by: CURRENT_USER.name,
+          by: analystNameRef.current,
           ticketId,
           kind: feedback.kind,
         });

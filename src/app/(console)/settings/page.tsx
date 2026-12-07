@@ -1,12 +1,14 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Database, Settings, Sparkles } from "lucide-react";
+import { Building2, Database, Settings, Sparkles } from "lucide-react";
 import { TopBar } from "@/components/TopBar";
 import { useSimulation } from "@/lib/simulation";
+import { useAnalyst } from "@/lib/auth";
 
 export default function SettingsPage() {
   const { savedFeedback, resetLearning } = useSimulation();
+  const analyst = useAnalyst();
   const [classifier, setClassifier] = useState<{ provider: string | null; model: string | null } | null>(null);
 
   useEffect(() => {
@@ -28,6 +30,27 @@ export default function SettingsPage() {
     <>
       <TopBar title="Settings" subtitle="Classifier, saved learning, and how feedback is judged." />
       <div className="grid gap-5 lg:grid-cols-2">
+        <section className="panel p-5 lg:col-span-2">
+          <div className="mb-3 flex items-center gap-2">
+            <Building2 className="size-4 text-accent" />
+            <h2 className="text-[15px] font-semibold text-ink">Organization</h2>
+          </div>
+          <div className="grid gap-3 sm:grid-cols-3">
+            <div>
+              <div className="text-[11px] font-semibold tracking-[0.06em] text-muted uppercase">Workspace</div>
+              <div className="mt-1 text-[14px] font-semibold text-ink">{analyst.orgName}</div>
+            </div>
+            <div>
+              <div className="text-[11px] font-semibold tracking-[0.06em] text-muted uppercase">Sign-in code</div>
+              <div className="mt-1 font-mono text-[14px] text-ink">{analyst.orgCode}</div>
+            </div>
+            <div>
+              <div className="text-[11px] font-semibold tracking-[0.06em] text-muted uppercase">Signed in as</div>
+              <div className="mt-1 text-[14px] font-semibold text-ink">{analyst.name}</div>
+              <div className="text-[12px] text-muted">{analyst.role} · {analyst.email}</div>
+            </div>
+          </div>
+        </section>
         <section className="panel p-5">
           <div className="mb-3 flex items-center gap-2">
             <Sparkles className="size-4 text-accent" />

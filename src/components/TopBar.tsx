@@ -1,20 +1,22 @@
 "use client";
 
 import { ShieldAlert } from "lucide-react";
-import { CURRENT_USER, useSimulation } from "@/lib/simulation";
+import { useSimulation } from "@/lib/simulation";
+import { useAnalyst } from "@/lib/auth";
 import { greeting, utcClock } from "@/lib/format";
 
 export function TopBar({ title, subtitle }: { title?: string; subtitle?: string }) {
   const { now, paused, togglePaused, stats, openTicket } = useSimulation();
+  const analyst = useAnalyst();
 
   return (
     <header className="flex flex-wrap items-center justify-between gap-4">
       <div>
         <h1 className="text-[26px] font-bold tracking-tight text-ink">
-          {title ?? `${greeting(now)}, ${CURRENT_USER.firstName}`}
+          {title ?? `${greeting(now)}, ${analyst.firstName}`}
         </h1>
         <p className="mt-1 text-[13px] text-muted">
-          {subtitle ?? "Here's what SentinelAI has triaged across your environment today."}
+          {subtitle ?? `Here's what SentinelAI has triaged for ${analyst.orgName} today.`}
         </p>
       </div>
 

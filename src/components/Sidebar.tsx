@@ -1,9 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-import { ChartLine, LayoutDashboard, Settings, ShieldCheck, Ticket, type LucideIcon } from "lucide-react";
-import { CURRENT_USER, useSimulation } from "@/lib/simulation";
+import { usePathname, useRouter } from "next/navigation";
+import { ChartLine, LayoutDashboard, LogOut, Settings, ShieldCheck, Ticket, type LucideIcon } from "lucide-react";
+import { useSimulation } from "@/lib/simulation";
+import { useAnalyst, useAuth } from "@/lib/auth";
 
 interface NavItem {
   href: string;
@@ -14,7 +15,10 @@ interface NavItem {
 
 export function Sidebar() {
   const pathname = usePathname();
+  const router = useRouter();
   const { stats, paused } = useSimulation();
+  const analyst = useAnalyst();
+  const { logout } = useAuth();
 
   const nav: NavItem[] = [
     { href: "/", label: "Dashboard", icon: LayoutDashboard },
@@ -33,7 +37,7 @@ export function Sidebar() {
           <div className="text-[17px] font-bold tracking-tight text-ink">
             Sentinel<span className="text-accent">AI</span>
           </div>
-          <div className="mt-0.5 text-[10px] font-semibold tracking-[0.14em] text-muted">SECURITY OPERATIONS</div>
+          <div className="mt-0.5 truncate text-[11px] font-medium text-muted">{analyst.orgName}</div>
         </div>
       </Link>
 
@@ -82,19 +86,24 @@ export function Sidebar() {
 
       <div className="mt-auto flex items-center gap-3 rounded-xl border border-line bg-panel/60 px-3 py-3">
         <div className="grid size-9 shrink-0 place-items-center rounded-full bg-gradient-to-br from-accent to-sev-purple text-[12px] font-bold text-white">
-          {CURRENT_USER.initials}
+          {analyst.initials}
         </div>
         <div className="min-w-0 flex-1 leading-tight">
-          <div className="truncate text-[13px] font-semibold text-ink">{CURRENT_USER.name}</div>
-          <div className="truncate text-[11.5px] text-muted">{CURRENT_USER.role}</div>
+          <div className="truncate text-[13px] font-semibold text-ink">{analyst.name}</div>
+          <div className="truncate text-[11.5px] text-muted">{analyst.role}</div>
         </div>
-        <Link
-          href="/settings"
-          aria-label="Settings"
+        <button
+          type="button"
+          aria-label="Sign out"
+          title="Sign out"
+          onClick={() => {
+            logout();
+            router.push("/login");
+          }}
           className="rounded-md p-1.5 text-muted transition-colors hover:bg-ink/5 hover:text-ink"
         >
-          <Settings className="size-4" />
-        </Link>
+          <LogOut className="size-4" />
+        </button>
       </div>
     </aside>
   );

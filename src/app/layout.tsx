@@ -6,7 +6,7 @@ import "@fontsource/inter/700.css";
 import "@fontsource/jetbrains-mono/500.css";
 import "@fontsource/jetbrains-mono/600.css";
 import "./globals.css";
-import { AppShell } from "@/components/AppShell";
+import { AuthProvider } from "@/lib/auth";
 
 export const metadata: Metadata = {
   title: "SentinelAI — Security Operations",
@@ -17,7 +17,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="en">
       <body>
-        <AppShell>{children}</AppShell>
+        <AuthProvider>{children}</AuthProvider>
       </body>
     </html>
   );
